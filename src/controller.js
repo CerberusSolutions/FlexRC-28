@@ -36,6 +36,10 @@ function getFlatStepHz(isFast, modeVal, userFloor) {
   return isFast ? floor * FAST_MODE_MULTIPLIER : floor;
 }
 
+function snapFrequencyHz(freqHz, stepHz) {
+  return Math.round(freqHz / stepHz) * stepHz;
+}
+
 // Band cycle — freq in MHz, auto mode, display label
 // Convention: LSB below 10MHz, USB above
 const BAND_CYCLE = [
@@ -66,7 +70,7 @@ class Controller extends EventEmitter {
     this._pttLatchEnabled = true;
     this._pttPressTime = 0;
     this._pttLatchTimer = null;
-    this._snapEnabled = false;
+    this._snapStepHz = 0;
     this._velocityEnabled = true;
     this._weJustTuned = false;
     this._weJustTunedTimer = null;
@@ -104,8 +108,12 @@ class Controller extends EventEmitter {
     ];
   }
 
-  setSnap(enabled) {
-    this._snapEnabled = enabled;
+  setSnap(stepHz) {
+    if (typeof stepHz === 'boolean') {
+      this._snapStepHz = stepHz ? 1000 : 0;
+      return;
+    }
+    this._snapStepHz = stepHz === 500 || stepHz === 1000 ? stepHz : 0;
   }
 
   setVelocity(enabled) {
@@ -240,17 +248,17 @@ class Controller extends EventEmitter {
         }
       }
 
-      // Debounce dial end — after user stops turning, optionally snap to 1kHz
+      // Debounce dial end — after user stops turning, optionally snap to the selected interval
       if (this._dialEndTimer) clearTimeout(this._dialEndTimer);
       this._dialEndTimer = setTimeout(async () => {
         this._dialEndTimer = null;
-        if (!this._snapEnabled) return;
+        if (!this._snapStepHz) return;
         if (this.dialLocked) return;
         const slice = this.flex.getActiveSlice();
         if (!slice || !slice.freq_mhz) return;
 
         const freqHz = Math.round(slice.freq_mhz * 1_000_000);
-        const snapped = Math.round(freqHz / 1000) * 1000;
+        const snapped = snapFrequencyHz(freqHz, this._snapStepHz);
         if (snapped === freqHz) return;
 
         const snappedMHz = snapped / 1_000_000;
@@ -267,7 +275,7 @@ class Controller extends EventEmitter {
             action: 'snap_khz',
             btn: 'dial',
             type: 'snap',
-            value: `${snappedMHz.toFixed(3)} MHz`
+            value: `${snappedMHz.toFixed(this._snapStepHz === 500 ? 4 : 3)} MHz`
           });
         } catch (e) {
           this.emit('error', `Snap failed: ${e.message}`);
@@ -370,7 +378,7 @@ class Controller extends EventEmitter {
       // Snap tuning — detect panadapter CLICKS vs mouse wheel/dial
       // SmartSDR mouse wheel always lands on multiples of 10Hz
       // A panadapter click can land on arbitrary sub-10Hz values
-      if (this._snapEnabled && slice.freq_mhz && !this._weJustTuned) {
+      if (this._snapStepHz && slice.freq_mhz && !this._weJustTuned) {
         const now = Date.now();
         if (now < this._snapSuppressUntil) return;
 
@@ -379,7 +387,7 @@ class Controller extends EventEmitter {
         const isClick = sub10 !== 0;
 
         if (isClick) {
-          const snapped = Math.round(freqHz / 1000) * 1000;
+          const snapped = snapFrequencyHz(freqHz, this._snapStepHz);
 
           if (freqHz !== snapped) {
             const snappedMHz = snapped / 1_000_000;
@@ -410,7 +418,7 @@ class Controller extends EventEmitter {
                   action: 'snap_khz',
                   btn: 'auto',
                   type: 'snap',
-                  value: `${snappedMHz.toFixed(3)} MHz`
+                  value: `${snappedMHz.toFixed(this._snapStepHz === 500 ? 4 : 3)} MHz`
                 });
               })
               .catch((e) => {
@@ -549,4 +557,4 @@ class Controller extends EventEmitter {
   }
 }
 
-module.exports = { Controller, DEFAULT_ACTIONS };
+module.exports = { Controller, DEFAULT_ACTIONS, snapFrequencyHz };

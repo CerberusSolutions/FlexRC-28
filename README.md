@@ -17,7 +17,7 @@ FlexRC-28 connects an Icom RC-28 USB remote encoder to a FlexRadio FLEX-6000/800
 - **Tuning Sensitivity** — determines how much physical rotation is required before a frequency change is sent to the radio; at the rightmost (maximum) position every detected wheel movement triggers a step, while sliding left requires progressively more rotation before a step fires — useful for high-gearing the dial so a full rotation only nudges the frequency a small amount
 - **Tuning Step** — determines the frequency step size applied on each detected rotation increment; moving the slider left selects a smaller step (e.g. 1 Hz) while the rightmost position selects a larger step (e.g. 100 Hz); together with Tuning Sensitivity, sliding both controls toward the left makes the frequency change very slowly and allows fine, precise tuning with the RC-28 wheel
 - **Step snapping** — switches between step sizes with automatic frequency boundary snap
-- **Snap to 1 kHz** — detects panadapter clicks and snaps to nearest 1 kHz; ignores mouse wheel and dial tuning
+- **Snap tuning** — optionally snaps to the nearest 1 kHz or 500 Hz after dial tuning or panadapter clicks
 - **PTT** — momentary press-and-hold, or hold 2.5 seconds to latch TX on; tap again to release
 - **Mode cycle** — step through LSB → USB → CW → AM
 - **Band cycle** — step through 160m to 6m with automatic mode selection per band
@@ -77,9 +77,9 @@ All assignments can be changed in the Button Assignments panel. Available action
 - Snap to 1 kHz
 - No Action
 
-### Snap to 1 kHz
+### Snap tuning
 
-Enable the **Snap to 1kHz** toggle to snap to the nearest 1 kHz frequency 0.6 seconds after dial rotation stops.
+Choose **Off**, **1 kHz**, or **500 Hz** in the Snap selector. When enabled, dial tuning snaps to the selected interval 0.6 seconds after rotation stops, and panadapter clicks snap to the nearest interval.
 
 ### PTT Latch
 

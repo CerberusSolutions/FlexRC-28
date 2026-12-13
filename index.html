@@ -371,6 +371,15 @@
     text-transform: uppercase;
     color: var(--textdim);
   }
+  .snap-setting select {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 11px;
+    padding: 3px 4px;
+  }
   .toggle-label input[type=checkbox] { display: none; }
   .toggle-track {
     width: 36px; height: 18px;
@@ -574,10 +583,13 @@
           <span class="toggle-track"></span>
           PTT Latch
         </label>
-        <label class="toggle-label" title="When enabled, clicks in the panadapter snap to the nearest 1 kHz.">
-          <input type="checkbox" id="snap-tuning">
-          <span class="toggle-track"></span>
-          Snap to 1kHz
+        <label class="toggle-label snap-setting" title="Snap tuning to the nearest 1 kHz or 500 Hz.">
+          Snap
+          <select id="snap-tuning" aria-label="Snap tuning interval">
+            <option value="0">Off</option>
+            <option value="1000">1 kHz</option>
+            <option value="500">500 Hz</option>
+          </select>
         </label>
         <label class="toggle-label" title="Velocity Tuning: enable variable step sizes based on turn speed.">
           <input type="checkbox" id="velocity-tuning" checked>
@@ -703,7 +715,10 @@ async function init() {
   // Populate inputs
   document.getElementById('radio-ip').value     = settings.radioIP     || '';
   document.getElementById('station-name').value = settings.stationName || '';
-  document.getElementById('snap-tuning').checked = !!settings.snapTuning;
+  const snapStepHz = settings.snapStepHz !== undefined && settings.snapStepHz !== null
+    ? Number(settings.snapStepHz)
+    : (settings.snapTuning ? 1000 : 0);
+  document.getElementById('snap-tuning').value = [0, 500, 1000].includes(snapStepHz) ? snapStepHz : 0;
   document.getElementById('velocity-tuning').checked = settings.velocityTuning !== false;
   document.getElementById('ptt-latch-toggle').checked = (settings.pttLatchEnabled !== false);
   // tuningSensitivityLevel: 1 (least sensitive/most reduction) .. 5 (most sensitive)
@@ -813,8 +828,10 @@ function bindEvents() {
 
   document.getElementById('snap-tuning').addEventListener('change', async (e) => {
     // Apply immediately — don't wait for Save Settings
-    await api.settings.save({ snapTuning: e.target.checked });
-    log(`Snap to 1kHz: ${e.target.checked ? 'ON' : 'OFF'}`);
+    const stepHz = Number(e.target.value);
+    await api.settings.save({ snapStepHz: stepHz });
+    const label = stepHz === 1000 ? '1 kHz' : stepHz === 500 ? '500 Hz' : 'OFF';
+    log(`Snap tuning: ${label}`);
   });
 
   document.getElementById('ptt-latch-toggle').addEventListener('change', async (e) => {
@@ -911,7 +928,7 @@ function bindEvents() {
     const newSettings = {
       radioIP:        document.getElementById('radio-ip').value.trim(),
       stationName:    document.getElementById('station-name').value.trim(),
-      snapTuning:     document.getElementById('snap-tuning').checked,
+      snapStepHz:     Number(document.getElementById('snap-tuning').value),
       pttLatchEnabled: document.getElementById('ptt-latch-toggle').checked,
       velocityTuning: document.getElementById('velocity-tuning').checked,
       tuningSensitivityLevel:  Number(document.getElementById('tuning-sensitivity').value) || 5,

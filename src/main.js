@@ -42,7 +42,7 @@ function loadSettings() {
     radioIP: '',
     stationName: '',
     actions: {},
-    snapTuning: false,
+    snapStepHz: 0,
     velocityTuning: true,
     pttLatchEnabled: true,
     tuningSensitivityLevel: 10,
@@ -113,8 +113,11 @@ function initHardware() {
     controller.setActions(settings.actions);
   }
 
-  // Apply saved snap setting
-  controller.setSnap(!!settings.snapTuning);
+  // Support existing installations that saved the previous on/off setting.
+  const snapStepHz = settings.snapStepHz !== undefined
+    ? Number(settings.snapStepHz)
+    : (settings.snapTuning ? 1000 : 0);
+  controller.setSnap(snapStepHz);
 
   // Apply saved velocity setting (default on for new installs)
   controller.setVelocity(settings.velocityTuning !== false);
@@ -279,7 +282,9 @@ ipcMain.handle('settings:save', (_, newSettings) => {
     controller.setActions(newSettings.actions);
   }
 
-  if (newSettings.snapTuning !== undefined && controller) {
+  if (newSettings.snapStepHz !== undefined && controller) {
+    controller.setSnap(Number(newSettings.snapStepHz));
+  } else if (newSettings.snapTuning !== undefined && controller) {
     controller.setSnap(!!newSettings.snapTuning);
   }
 
